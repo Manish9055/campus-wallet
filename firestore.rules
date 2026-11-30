@@ -1,0 +1,19 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/wallet/state {
+      function owner() { return request.auth != null && request.auth.uid == uid; }
+      function valid() {
+        return request.resource.data.keys().hasOnly(['rev','payload','updatedAt'])
+          && request.resource.data.rev is int && request.resource.data.rev > 0
+          && request.resource.data.payload is string && request.resource.data.payload.size() <= 850000
+          && request.resource.data.updatedAt == request.time;
+      }
+      allow read: if owner();
+      allow create: if owner() && valid() && request.resource.data.rev == 1;
+      allow update: if owner() && valid() && request.resource.data.rev == resource.data.rev + 1;
+      allow delete: if false;
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}
